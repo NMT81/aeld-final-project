@@ -1,0 +1,17 @@
+#!/bin/sh
+
+case "$1" in
+  start)
+    echo "Loading PN7150 NFC driver: "
+    modprobe pn5xx_i2c && echo "OK" || echo "FAIL"
+    ;;
+  stop)
+    modprobe -r pn5xx_i2c
+    ;;
+  *)
+    echo "Usage: $0 {start|stop}"
+    exit 1
+    ;;
+esac
+
+exit 0

@@ -1,0 +1,25 @@
+/dts-v1/;
+/plugin/;
+
+/ {
+    compatible = "brcm,bcm2837";
+
+    fragment@0 {
+        target = <&i2c1>;
+        __overlay__ {
+            status = "okay";
+            clock-frequency = <400000>;
+            #address-cells = <1>;
+            #size-cells = <0>;
+
+            pn547: pn547@28 {
+                compatible = "nxp,pn547";
+                reg = <0x28>;
+                interrupt-parent = <&gpio>;
+                interrupts = <23 1>; /* GPIO 23, rising edge */
+                interrupt-gpios = <&gpio 23 0>;	/* GPIO23 (40pin header pin number 16), active high */
+                enable-gpios = <&gpio 24 0>;	/* GPIO24 (40pin header pin number 18), active high */
+            };
+        };
+    };
+};

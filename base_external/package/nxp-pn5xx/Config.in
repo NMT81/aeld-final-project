@@ -1,0 +1,5 @@
+config BR2_PACKAGE_NXP_PN5XX
+    bool "nxpnfc-kmod (PN7150 I2C driver)"
+    depends on BR2_LINUX_KERNEL
+    help
+      NXP PN5xx/PN7150 I2C kernel driver.

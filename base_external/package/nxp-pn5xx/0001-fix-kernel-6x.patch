@@ -1,0 +1,95 @@
+--- a/pn5xx_i2c.c
++++ b/pn5xx_i2c.c
+@@ -238,7 +238,7 @@
+ 			if (gpio_get_value(pn54x_dev->irq_gpio))
+ 				break;
+ 
+-			pr_warning("%s: spurious interrupt detected\n", __func__);
++			pr_warn("%s: spurious interrupt detected\n", __func__);
+ 		}
+ 	}
+ 
+@@ -261,7 +261,7 @@
+ 		return -EIO;
+ 	}
+ 	if (copy_to_user(buf, tmp, ret)) {
+-		pr_warning("%s : failed to copy to user space\n", __func__);
++		pr_warn("%s : failed to copy to user space\n", __func__);
+ 		return -EFAULT;
+ 	}
+ 	return ret;
+@@ -408,7 +408,7 @@
+ 							struct pn544_i2c_platform_data *pdata)
+ {
+ 	struct device_node *node;
+-	u32 flags;
++	//u32 flags;
+ 	int val;
+ 
+ 	/* make sure there is actually a device tree node */
+@@ -421,7 +421,7 @@
+ 	/* read the dev tree data */
+ 
+ 	/* ven pin - enable's power to the chip - REQUIRED */
+-	val = of_get_named_gpio_flags(node, "enable-gpios", 0, &flags);
++	val = of_get_named_gpio(node, "enable-gpios", 0);
+ 	if (val >= 0) {
+ 		pdata->ven_gpio = val;
+ 	}
+@@ -431,7 +431,7 @@
+ 	}
+ 
+ 	/* firm pin - controls firmware download - OPTIONAL */
+-	val = of_get_named_gpio_flags(node, "firmware-gpios", 0, &flags);
++	val = of_get_named_gpio(node, "firmware-gpios", 0);
+ 	if (val >= 0) {
+ 		pdata->firm_gpio = val;
+ 	}
+@@ -441,7 +441,7 @@
+ 	}
+ 
+ 	/* irq pin - data available irq - REQUIRED */
+-	val = of_get_named_gpio_flags(node, "interrupt-gpios", 0, &flags);
++	val = of_get_named_gpio(node, "interrupt-gpios", 0);
+ 	if (val >= 0) {
+ 		pdata->irq_gpio = val;
+ 	}
+@@ -451,7 +451,7 @@
+ 	}
+ 
+ 	/* clkreq pin - controls the clock to the PN547 - OPTIONAL */
+-	val = of_get_named_gpio_flags(node, "nxp,pn54x-clkreq", 0, &flags);
++	val = of_get_named_gpio(node, "nxp,pn54x-clkreq", 0);
+ 	if (val >= 0) {
+ 		pdata->clkreq_gpio = val;
+ 	}
+@@ -514,8 +514,7 @@
+  static int __devinit pn54x_probe(struct i2c_client *client,
+ 		const struct i2c_device_id *id)
+ #else
+-static int pn54x_probe(struct i2c_client *client,
+-		const struct i2c_device_id *id)
++static int pn54x_probe(struct i2c_client *client)
+ #endif
+ {
+ 	int ret;
+@@ -696,7 +695,7 @@
+ #ifdef KERNEL_3_4_AND_OLDER
+ static int __devexit pn54x_remove(struct i2c_client *client)
+ #else
+-static int pn54x_remove(struct i2c_client *client)
++static void pn54x_remove(struct i2c_client *client)
+ #endif
+ {
+ 	struct pn54x_dev *pn54x_dev;
+@@ -719,8 +718,9 @@
+ 	regulator_put(pn54x_dev->sevdd_reg);
+ 
+ 	kfree(pn54x_dev);
+-
++#ifdef KERNEL_3_4_AND_OLDER
+ 	return 0;
++#endif
+ }
+ 
+ /*

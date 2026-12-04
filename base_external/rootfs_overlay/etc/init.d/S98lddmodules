@@ -34,7 +34,7 @@ function load_faulty ()
     mknod /dev/faulty c $major 0
     chmod $mode /dev/faulty
 }
-
+: <<'END_COMMENT'
 case "$1" in
   start)
      echo "Loading scull device"
@@ -58,5 +58,5 @@ case "$1" in
      echo "Usage: $0 {start|stop}"
      exit 1
 esac
-
+END_COMMENT
 exit 0
