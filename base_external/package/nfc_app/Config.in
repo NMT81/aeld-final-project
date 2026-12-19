@@ -1,0 +1,5 @@
+config BR2_PACKAGE_NFC_APP
+	bool "nfc-app"
+	depends on BR2_PACKAGE_PN7150_NCI
+	help
+	  Custom user application to read NFC tags using libnfc_nci_linux.
