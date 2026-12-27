@@ -17,6 +17,7 @@
 #include <errno.h>
 #include "aesd_ioctl.h"
 
+#define NFC_TAGS_LIST_DEMO  1
 #define USE_AESD_CHAR_DEVICE 1
 #define BUFFER_SIZE 1024
 #if USE_AESD_CHAR_DEVICE
@@ -66,6 +67,84 @@ void handle_signal(int signal_num) {
     }
 }
 
+#ifdef NFC_TAGS_LIST_DEMO
+const char *html_response =
+    "HTTP/1.1 200 OK\r\n"
+    "Content-Type: text/html; charset=UTF-8\r\n"
+    "Connection: close\r\n\r\n"
+    "<!DOCTYPE html><html><body>"
+    "<h2>NFC tags list</h2>"
+    "<p>Total number: <strong id='num'>0</strong></p>"
+
+    "<div id='tags' style='border:1px solid #333; padding:10px; width:250px; height:150px; overflow-y:auto; margin-bottom:10px; font-family:monospace;'>"
+    "No tags scanned"
+    "</div>"
+
+    "<button onclick='buttonclick()'>Next</button>"
+
+    "<script>"
+    "function updateUI(data) {"
+    "document.getElementById('num').innerText = data.num;"
+    
+    "const box = document.getElementById('tags');"
+    "if (data.tags && data.tags.length > 0) {"
+    "    box.innerHTML = data.tags.join('<br>');"
+    "} else {"
+    "    box.innerText = 'No tags scanned';"
+    "}"
+    "}"
+
+    "function fetchStatus() {"
+    "fetch('/status')"
+    "    .then(res => res.json())"
+    "    .then(data => updateUI(data))"
+    "    .catch(err => console.error('Connection lost:', err));"
+    "}"
+
+    "function buttonclick() {"
+    "fetch('/click', { method: 'POST' })"
+    "    .then(res => res.json())"
+    "    .then(data => updateUI(data))"
+    "    .catch(err => console.error('Connection lost:', err));"
+    "}"
+
+    // 1. Sync immediately when the page loads
+    "fetchStatus();"
+
+    // 2. Poll the server every 5000ms (5 seconds) for hardware changes
+    "setInterval(fetchStatus, 5000);"
+    "</script>"
+    "</body></html>";
+
+void send_json_state(int client_fd, int log_fd) {
+    int max_len = 300;
+    char response[max_len];
+    char buffer[20];
+    char offset=0, actual_count=0;
+    ssize_t bytes_read;
+
+    offset = snprintf(response, max_len,
+                    "HTTP/1.1 200 OK\r\n"
+                    "Content-Type: application/json\r\n"
+                    "Cache-Control: no-cache\r\n"
+                    "Connection: close\r\n\r\n"
+                    "{\"tags\": [");
+
+    lseek(log_fd, 0, SEEK_SET);
+    while ((bytes_read = read(log_fd, buffer, 20)) > 0) {
+        buffer[bytes_read -1] = '\0';
+        const char *comma = (actual_count > 0) ? ", " : "";
+        int written = snprintf(response + offset, max_len - offset,
+                               "%s\"%s\"", comma, buffer);
+        offset += written;
+        actual_count++;
+    }
+    snprintf(response + offset, max_len - offset, "], \"num\": %d}", actual_count);
+
+    write(client_fd, response, strlen(response));
+}
+#endif
+
 #if !USE_AESD_CHAR_DEVICE
 void* time_worker(void* arg) {
     int tm_fd = *(int*)arg;
@@ -103,9 +182,11 @@ void* client_worker(void* arg) {
     ssize_t bytes_received;
     char buf[BUFFER_SIZE];
     #if USE_AESD_CHAR_DEVICE
+    #ifndef NFC_TAGS_LIST_DEMO
     ssize_t bytes_read;
     char buffer[BUFFER_SIZE];
     struct aesd_seekto seekto;
+    #endif
     #endif
 
     pthread_mutex_lock(&file_mutex);
@@ -115,35 +196,51 @@ void* client_worker(void* arg) {
         if (bytes_received == -1) {         // error or signal arrived
             break;
         } else {
-            #if USE_AESD_CHAR_DEVICE
-            if (strncmp(buf, "AESDCHAR_IOCSEEKTO:", 19) == 0) {
-                seekto.write_cmd = buf[19] - '0';
-                seekto.write_cmd_offset = buf[21] - '0';
-                if (ioctl(node->log_fd, AESDCHAR_IOCSEEKTO, &seekto) == 0) {
-                    while ((bytes_read = read(node->log_fd, buffer, BUFFER_SIZE)) > 0) {
-                        write(node->client_fd, buffer, bytes_read);
-                    }
-                    break;
+            #ifdef NFC_TAGS_LIST_DEMO
+                // 1. Handle Button Click
+                if (strncmp(buf, "POST /click", 11) == 0) {
+                    send_json_state(node->client_fd, node->log_fd);
                 }
-            } else
-            #endif
-            {
-                write(node->log_fd, buf, bytes_received);
-                tmp_data_size += bytes_received;
-                if (buf[bytes_received - 1] == '\n')
+                // 2. Handle Status Check
+                else if (strncmp(buf, "GET /status", 11) == 0) {
+                    send_json_state(node->client_fd, node->log_fd);
+                }
+                // 3. Serve Main Webpage
+                else {
+                    write(node->client_fd, html_response, strlen(html_response));
+                }
+                break;
+            #else
+                #if USE_AESD_CHAR_DEVICE
+                if (strncmp(buf, "AESDCHAR_IOCSEEKTO:", 19) == 0) {
+                    seekto.write_cmd = buf[19] - '0';
+                    seekto.write_cmd_offset = buf[21] - '0';
+                    if (ioctl(node->log_fd, AESDCHAR_IOCSEEKTO, &seekto) == 0) {
+                        while ((bytes_read = read(node->log_fd, buffer, BUFFER_SIZE)) > 0) {
+                            write(node->client_fd, buffer, bytes_read);
+                        }
+                        break;
+                    }
+                } else
+                #endif
                 {
-                    #if USE_AESD_CHAR_DEVICE
-                    lseek(node->log_fd, 0, SEEK_SET);
-                    while ((bytes_read = read(node->log_fd, buffer, BUFFER_SIZE)) > 0) {
-                        write(node->client_fd, buffer, bytes_read);
+                    write(node->log_fd, buf, bytes_received);
+                    tmp_data_size += bytes_received;
+                    if (buf[bytes_received - 1] == '\n')
+                    {
+                        #if USE_AESD_CHAR_DEVICE
+                        lseek(node->log_fd, 0, SEEK_SET);
+                        while ((bytes_read = read(node->log_fd, buffer, BUFFER_SIZE)) > 0) {
+                            write(node->client_fd, buffer, bytes_read);
+                        }
+                        #else
+                        off_t offset = 0;
+                        sendfile(node->client_fd, node->log_fd, &offset, tmp_data_size);
+                        #endif
+                        break;
                     }
-                    #else
-                    off_t offset = 0;
-                    sendfile(node->client_fd, node->log_fd, &offset, tmp_data_size);
-                    #endif
-                    break;
                 }
-            }
+            #endif /*NFC_TAGS_LIST_DEMO*/
         }
     }
     pthread_mutex_unlock(&file_mutex);
