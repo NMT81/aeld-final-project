@@ -15,7 +15,7 @@
 #include <time.h>
 #include <sys/queue.h>
 #include <errno.h>
-#include "aesd_ioctl.h"
+#include <aesd_ioctl.h>
 
 #define NFC_TAGS_LIST_DEMO  1
 #define USE_AESD_CHAR_DEVICE 1
@@ -102,10 +102,13 @@ const char *html_response =
     "}"
 
     "function buttonclick() {"
+    "const btn = document.querySelector('button');"
+    "btn.disabled = true;"
     "fetch('/click', { method: 'POST' })"
     "    .then(res => res.json())"
     "    .then(data => updateUI(data))"
-    "    .catch(err => console.error('Connection lost:', err));"
+    "    .catch(err => console.error('Connection lost:', err))"
+    "    .finally(() => { btn.disabled = false; });"
     "}"
 
     // 1. Sync immediately when the page loads
@@ -199,6 +202,7 @@ void* client_worker(void* arg) {
             #ifdef NFC_TAGS_LIST_DEMO
                 // 1. Handle Button Click
                 if (strncmp(buf, "POST /click", 11) == 0) {
+                    ioctl(node->log_fd, AESDCHAR_IOCREMOVEOLDENTRY, 0);
                     send_json_state(node->client_fd, node->log_fd);
                 }
                 // 2. Handle Status Check

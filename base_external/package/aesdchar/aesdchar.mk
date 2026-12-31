@@ -15,6 +15,7 @@ AESDCHAR_VERSION = 1.0
 #AESDCHAR_GIT_SUBMODULES = YES
 AESDCHAR_SITE = $(BR2_EXTERNAL_project_base_PATH)/package/aesdchar/src
 AESDCHAR_SITE_METHOD = local
+AESDCHAR_INSTALL_STAGING = YES
 
 #AESDCHAR_MODULE_SUBDIRS = aesd-char-driver
 define AESDCHAR_INSTALL_EXTRA_FILES
@@ -24,6 +25,10 @@ endef
 #	$(INSTALL) -m 0755 $(@D)/aesd-char-driver/aesdchar-start-stop $(TARGET_DIR)/etc/init.d/S97aesdchar
 #endef
 AESDCHAR_POST_INSTALL_TARGET_HOOKS += AESDCHAR_INSTALL_EXTRA_FILES
+
+define AESDCHAR_INSTALL_STAGING_CMDS
+	$(INSTALL) -D -m 0644 $(@D)/aesd_ioctl.h $(STAGING_DIR)/usr/include/aesd_ioctl.h
+endef
 
 $(eval $(kernel-module))
 $(eval $(generic-package))

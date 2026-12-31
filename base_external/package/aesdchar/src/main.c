@@ -233,6 +233,8 @@ out:
 
 static long aesd_unlocked_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
 {
+    struct aesd_dev *dev = (struct aesd_dev*)file->private_data;
+    char *rtnptr = NULL;
     ssize_t retval = 0;
 
     switch(cmd) {
@@ -244,11 +246,23 @@ static long aesd_unlocked_ioctl(struct file *file, unsigned int cmd, unsigned lo
                 retval = aesd_adjust_file_offset(file, seekto.write_cmd, seekto.write_cmd_offset);
             }
             break;
+        
+        case AESDCHAR_IOCREMOVEOLDENTRY:
+            if (mutex_lock_interruptible(&dev->lock)) {
+                return -ERESTARTSYS;
+            }
+            rtnptr = (char*)aesd_circular_buffer_remove_oldest_entry(&dev->rb);
+            if (rtnptr) {
+                kfree(rtnptr);
+            }
+            mutex_unlock(&dev->lock);
+            retval = 0;
+            break;
 
         default:
             retval = -ENOTTY;
             break;
-    }
+    }    
     return retval;
 }
 

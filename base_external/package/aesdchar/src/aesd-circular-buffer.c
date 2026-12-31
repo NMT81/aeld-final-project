@@ -79,6 +79,24 @@ const char* aesd_circular_buffer_add_entry(struct aesd_circular_buffer *buffer, 
 }
 
 /**
+* Remove the oldest entry from @param buffer in the location specified in buffer->out_offs.
+* @return NULL if buffer is empty or, if an existing entry at out_offs was removed,
+*       the value of buffptr for the entry which was removed (for use with dynamic memory allocation / free).
+*/
+const char* aesd_circular_buffer_remove_oldest_entry(struct aesd_circular_buffer *buffer)
+{
+    char *rtnptr = NULL;
+    if (!buffer) return NULL;
+    if ((!buffer->full) && (buffer->in_offs == buffer->out_offs)) return NULL;
+    rtnptr = (char*)buffer->entry[buffer->out_offs].buffptr;
+    buffer->entry[buffer->out_offs].buffptr = NULL;
+    buffer->entry[buffer->out_offs].size = 0;
+    buffer->out_offs = (buffer->out_offs + 1) % AESDCHAR_MAX_WRITE_OPERATIONS_SUPPORTED;
+    buffer->full = false;
+    return rtnptr;
+}
+
+/**
 * Initializes the circular buffer described by @param buffer to an empty struct
 */
 void aesd_circular_buffer_init(struct aesd_circular_buffer *buffer)
