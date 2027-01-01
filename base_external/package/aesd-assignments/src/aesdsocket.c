@@ -68,6 +68,51 @@ void handle_signal(int signal_num) {
 }
 
 #ifdef NFC_TAGS_LIST_DEMO
+
+#define GPIO_BASE 512
+#define GREEN_LED (GPIO_BASE + 27)
+#define RED_LED   (GPIO_BASE + 22)
+#define LED_ON  1
+#define LED_OFF 0
+#define MAX_TAGS    10
+
+int gpio_write_file(const char *path, const char *value) {
+    int fd = open(path, O_WRONLY);
+    if (fd < 0) {
+        return -1;
+    }
+    if (write(fd, value, strlen(value)) < 0) {
+        close(fd);
+        return -1;
+    }
+    close(fd);
+    return 0;
+}
+
+int gpio_export(int pin) {
+    char buf[16];
+    snprintf(buf, sizeof(buf), "%d", pin);
+    return gpio_write_file("/sys/class/gpio/export", buf);
+}
+
+int gpio_unexport(int pin) {
+    char buf[16];
+    snprintf(buf, sizeof(buf), "%d", pin);
+    return gpio_write_file("/sys/class/gpio/unexport", buf);
+}
+
+int gpio_set_direction(int pin, const char *dir) {
+    char path[64];
+    snprintf(path, sizeof(path), "/sys/class/gpio/gpio%d/direction", pin);
+    return gpio_write_file(path, dir);
+}
+
+int gpio_set_value(int pin, int value) {
+    char path[64];
+    snprintf(path, sizeof(path), "/sys/class/gpio/gpio%d/value", pin);
+    return gpio_write_file(path, value ? "1" : "0");
+}
+
 const char *html_response =
     "HTTP/1.1 200 OK\r\n"
     "Content-Type: text/html; charset=UTF-8\r\n"
@@ -143,6 +188,14 @@ void send_json_state(int client_fd, int log_fd) {
         actual_count++;
     }
     snprintf(response + offset, max_len - offset, "], \"num\": %d}", actual_count);
+
+    if (actual_count < MAX_TAGS){
+        gpio_set_value(GREEN_LED, LED_ON);
+        gpio_set_value(RED_LED, LED_OFF);
+    } else {
+        gpio_set_value(GREEN_LED, LED_OFF);
+        gpio_set_value(RED_LED, LED_ON);
+    }
 
     write(client_fd, response, strlen(response));
 }
@@ -281,6 +334,20 @@ int main (int argc, char *argv[])
     #if !USE_AESD_CHAR_DEVICE
     pthread_t tm_tid;
     #endif
+
+    #ifdef NFC_TAGS_LIST_DEMO
+    gpio_export(GREEN_LED);
+    gpio_export(RED_LED);
+    usleep(100000);
+    if (gpio_set_direction(GREEN_LED, "out") < 0 ||
+        gpio_set_direction(RED_LED, "out") < 0) {
+        printf("Failed to set GPIO direction. Check GPIO_BASE or root permissions.\n\r");
+        return 1;
+    }
+    gpio_set_value(GREEN_LED, 0);
+    gpio_set_value(RED_LED, 0);
+    #endif
+
     // Setup stream socket binding on port 9000
     memset(&hints, 0, sizeof(hints));
     hints.ai_family = AF_UNSPEC;
@@ -418,6 +485,11 @@ int main (int argc, char *argv[])
     pthread_mutex_destroy(&file_mutex);
     closelog();
     remove(CHILD_PIDFILE);
-    
+    #ifdef NFC_TAGS_LIST_DEMO
+    gpio_set_value(GREEN_LED, 0);
+    gpio_set_value(RED_LED, 0);
+    gpio_unexport(GREEN_LED);
+    gpio_unexport(RED_LED);
+    #endif
     return 0;
 }
