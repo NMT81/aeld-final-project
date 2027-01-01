@@ -1,0 +1,30 @@
+#!/bin/sh
+
+D_NAME=nfcapp
+D_PATH=/usr/bin/$D_NAME
+PIDFILE=/var/tmp/$D_NAME.pid
+
+if [ ! -x $D_PATH ]; then
+    echo "$D_NAME isn't exist or executable"
+    exit 1
+fi
+
+case $1 in
+    start)
+        echo "Starting $D_NAME daemon"
+        start-stop-daemon -S -q -b -m -p "$PIDFILE" -x "$D_PATH"
+        [ $? = 0 ] && echo "OK" || echo "FAIL"
+        ;;
+    stop)
+        echo "Stopping $D_NAME daemon"
+        start-stop-daemon -K -q -p "$PIDFILE"
+        [ $? = 0 ] && echo "OK" || echo "FAIL"
+        rm -f "$PIDFILE"
+        ;;
+    *)
+        echo "Usage: $0 {start|stop}"
+        exit 1
+        ;;
+esac
+
+exit 0

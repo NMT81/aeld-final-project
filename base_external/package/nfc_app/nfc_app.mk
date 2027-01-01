@@ -9,6 +9,7 @@ endef
 
 define NFC_APP_INSTALL_TARGET_CMDS
 	$(INSTALL) -m 0755 $(@D)/nfcapp $(TARGET_DIR)/usr/bin
+	$(INSTALL) -m 0755 $(@D)/nfcapp-start-stop $(TARGET_DIR)/etc/init.d/S99nfcapp
 endef
 
 $(eval $(generic-package))
